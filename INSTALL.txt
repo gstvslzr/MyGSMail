@@ -1,0 +1,44 @@
+MyGSMail 26.01.02 for Linux — How to install
+© 2026 Gustavo Salazar. All rights reserved.
+
+Works on: Ubuntu 24.04, Linux Mint, Debian, Pop!_OS, Zorin and other Linux systems
+with Python 3.10+ (Ubuntu 24.04 includes Python 3.12).
+
+-----------------------------------------------------------------
+INSTALL (about 1 minute)
+-----------------------------------------------------------------
+1. Single file:       bash MyGSMail_Installer_v26.01.02.sh   (does steps 2-3 for you)
+   Or unpack:         tar xzf MyGSMail_v26.01.02.tar.gz
+2. Open a terminal:   cd MyGSMail_v26.01.02
+3. Run as yourself:   bash mygsmail-setup.sh
+   (do not use sudo). The first line it prints is "MyGSMail 26.01.02 installer".
+4. Recommended:       sudo apt install libsecret-tools
+   so passwords are kept in the GNOME keyring (otherwise ~/.config/MyGSMail/secrets.json, mode 600).
+
+-----------------------------------------------------------------
+OPEN THE APP
+-----------------------------------------------------------------
+- App menu: press Super, type MyGSMail, click the icon (right-click › Add to Favorites).
+- Terminal: mygsmail
+- First steps: Settings › Accounts › Add mail account, or Settings › Import › Scan this computer
+  to bring in Thunderbird / Evolution mail, contacts, calendars, tasks and memos.
+- Press F1 for Help.
+
+-----------------------------------------------------------------
+CHECK, UPDATE, UNINSTALL
+-----------------------------------------------------------------
+  bash mygsmail-setup.sh check       checks everything, saves ~/mygsmail-verify-report.txt
+  bash mygsmail-setup.sh             installs a newer version (your data stays)
+  bash mygsmail-setup.sh uninstall   removes the app; data in ~/.config/MyGSMail is kept
+                                     unless you type DELETE
+  mygsmail --status | --stop         background server status / stop
+
+-----------------------------------------------------------------
+IF SOMETHING FAILS
+-----------------------------------------------------------------
+- "Session locked" in the window: close it and open MyGSMail from the app menu again.
+- Server will not start: see ~/.config/MyGSMail/server.log, or run  mygsmail --server
+  in a terminal to see messages directly.
+- Port 8765 busy: MYGSMAIL_PORT=8766 mygsmail
+- Outlook.com / Microsoft 365 accounts cannot sign in: they require OAuth2, which this
+  version does not have (see README, Provider notes).

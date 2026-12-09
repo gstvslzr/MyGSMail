@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# MyGSMail v26.01.08 launcher — © 2026 Gustavo Salazar. All rights reserved.
+# Starts the local server (127.0.0.1 only) if it is not running, then opens the app window.
+#   mygsmail            open the app
+#   mygsmail --server   run the server in the foreground (used by the systemd user service)
+#   mygsmail --stop     stop the server
+#   mygsmail --status   show whether the server is running
+set -u
+APP_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+DATA="${MYGSMAIL_HOME:-$HOME/.config/MyGSMail}"
+PORT="${MYGSMAIL_PORT:-8765}"
+SESSION="$DATA/session.json"
+LOG="$DATA/server.log"
+PY="${MYGSMAIL_PYTHON:-python3}"
+say() { printf '[MyGSMail] %s\n' "$*" >&2; }
+
+[ "$(id -u)" = "0" ] && { say "Do not run MyGSMail as root (it would make your data folder belong to root)."; exit 1; }
+command -v "$PY" >/dev/null || { say "python3 not found. Install it: sudo apt install python3"; exit 1; }
+
+json_get() { "$PY" -c "import json,sys;print(json.load(open(sys.argv[1])).get(sys.argv[2],''))" "$SESSION" "$1" 2>/dev/null; }
+alive() {
+  [ -f "$SESSION" ] || return 1
+  local pid; pid="$(json_get pid)"; [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+  "$PY" - "$PORT" <<'EOF' 2>/dev/null
+import sys, urllib.request
+try:
+    urllib.request.urlopen(f"http://127.0.0.1:{sys.argv[1]}/icon.svg", timeout=2); sys.exit(0)
+except Exception:
+    sys.exit(1)
+EOF
+}
+
+case "${1:-}" in
+  --server) mkdir -p "$DATA"; chmod 700 "$DATA"; exec "$PY" "$APP_DIR/mygsmail.py" --port "$PORT" ;;
+  --stop)   if alive; then kill "$(json_get pid)" && say "Stopped."; else say "Not running."; fi; exit 0 ;;
+  --status) if alive; then say "Running on http://127.0.0.1:$PORT (pid $(json_get pid)). Data: $DATA"; else say "Not running."; exit 1; fi; exit 0 ;;
+  --version) "$PY" "$APP_DIR/mygsmail.py" --version; exit 0 ;;
+esac
+
+if ! alive; then
+  mkdir -p "$DATA"; chmod 700 "$DATA"
+  if command -v systemctl >/dev/null && systemctl --user cat mygsmail.service >/dev/null 2>&1; then
+    systemctl --user start mygsmail.service
+  else
+    say "Starting server…"
+    nohup "$PY" "$APP_DIR/mygsmail.py" --port "$PORT" >>"$LOG" 2>&1 &
+  fi
+  for _ in $(seq 1 40); do alive && break; sleep 0.25; done
+  alive || { say "The server did not start. See $LOG"; tail -n 20 "$LOG" >&2 2>/dev/null; exit 1; }
+fi
+
+URL="http://127.0.0.1:$PORT/#t=$(json_get token)"
+# App-style window if a Chromium-based browser is installed; otherwise the default browser.
+for b in "${MYGSMAIL_BROWSER:-}" google-chrome google-chrome-stable chromium chromium-browser brave-browser microsoft-edge; do
+  [ -n "$b" ] && command -v "$b" >/dev/null && { "$b" --app="$URL" --class=MyGSMail >/dev/null 2>&1 & disown; exit 0; }
+done
+command -v xdg-open >/dev/null && { xdg-open "$URL" >/dev/null 2>&1 & disown; exit 0; }
+say "Open this address in your browser: $URL"
